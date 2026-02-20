@@ -1,0 +1,86 @@
+# Copyright (C) 2024 Taramoney
+# This file is distributed under the same license as the Taramoney Payment Gateway plugin.
+msgid ""
+msgstr ""
+"Project-Id-Version: Taramoney Payment Gateway 1.0.0\n"
+"Report-Msgid-Bugs-To: https://taramoney.com\n"
+"POT-Creation-Date: 2024-01-01 00:00+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+"X-Generator: WP-CLI 2.x\n"
+"X-Domain: taramoney-woocommerce\n"
+
+#. Plugin Name of the plugin
+msgid "Taramoney Payment Gateway"
+msgstr ""
+
+#. Plugin URI of the plugin
+msgid "https://taramoney.com"
+msgstr ""
+
+#. Description of the plugin
+msgid "Accept mobile money payments (MTN MoMo, Orange Money, Wave, M-Pesa & more) via Taramoney across 15 African countries."
+msgstr ""
+
+msgid "Taramoney — Mobile Money"
+msgstr ""
+
+msgid "Let customers pay with MTN Mobile Money, Orange Money, Wave, M-Pesa and more — across 15 African countries. Payments are processed on Taramoney's secure hosted page."
+msgstr ""
+
+msgid "Mobile Money (MTN, Orange, Wave…)"
+msgstr ""
+
+msgid "Pay securely with your mobile money account. You will be redirected to Taramoney to complete the transaction — no card required."
+msgstr ""
+
+msgid "Thank you for your order! Complete your payment on Taramoney using the button below. Your order will be confirmed as soon as payment is received."
+msgstr ""
+
+msgid "Preparing your payment\xe2\x80\xa6"
+msgstr ""
+
+msgid "Connecting securely to Taramoney. You will be redirected in a moment."
+msgstr ""
+
+msgid "We could not find your order. Please try again or contact us for help."
+msgstr ""
+
+msgid "Payment could not be initiated: %s — Please try again or choose a different payment method."
+msgstr ""
+
+msgid "A payment link could not be generated. Please try again or contact us."
+msgstr ""
+
+msgid "Order created. Customer redirected to Taramoney to complete payment."
+msgstr ""
+
+msgid "Order #%1\$s — %2\$s"
+msgstr ""
+
+msgid "Taramoney returned an unexpected response. Please try again."
+msgstr ""
+
+msgid "An error occurred with the payment gateway. Please try again."
+msgstr ""
+
+msgid "✅ Payment confirmed by Taramoney. Payment ID: %1\$s | Phone: %2\$s | Collection: %3\$s"
+msgstr ""
+
+msgid "❌ Payment failed on Taramoney. Payment ID: %1\$s | Phone: %2\$s"
+msgstr ""
+
+msgid "Your payment is not yet complete."
+msgstr ""
+
+msgid "Pay now on Taramoney"
+msgstr ""
+
+msgid "Payment received — your order is confirmed. Thank you!"
+msgstr ""
