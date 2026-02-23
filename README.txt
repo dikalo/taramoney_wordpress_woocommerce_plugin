@@ -1,8 +1,8 @@
-=== Taramoney Payment Gateway for WooCommerce ===
+=== Taramoney Payment Gateway ===
 Contributors:      taramoney
 Tags:              woocommerce, payment, mobile money, africa, mtn
 Requires at least: 5.8
-Tested up to:      6.7
+Tested up to:      6.9
 Requires PHP:      7.4
 Stable tag:        1.0.0
 License:           GPLv2 or later
@@ -64,7 +64,7 @@ Customers are redirected here to complete payment. Taramoney handles all payment
 
 == Installation ==
 
-1. Upload the `taramoney-woocommerce` folder to `/wp-content/plugins/`, or install via **Plugins > Add New > Upload Plugin**.
+1. Upload the `taramoney-payment-gateway` folder to `/wp-content/plugins/`, or install via **Plugins > Add New > Upload Plugin**.
 2. Activate the plugin through **Plugins > Installed Plugins**.
 3. Go to **WooCommerce > Settings > Payments > Taramoney** and click **Manage**.
 4. Enter your **API Key** and **Business ID** from your Taramoney dashboard (API > API Keys).

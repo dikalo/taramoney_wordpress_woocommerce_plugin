@@ -14,7 +14,7 @@ msgstr ""
 "Language: \n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 "X-Generator: WP-CLI 2.x\n"
-"X-Domain: taramoney-woocommerce\n"
+"X-Domain: taramoney-payment-gateway\n"
 
 #. Plugin Name of the plugin
 msgid "Taramoney Payment Gateway"
