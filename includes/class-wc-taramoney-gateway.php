@@ -156,6 +156,33 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
                     esc_url($webhook_url)
                 ),
             ),
+
+            /* ── Events ─────────────────────────────────────────────────── */
+            'events_section' => array(
+                'title'       => __('Developer Reference', 'taramoney-payment-gateway'),
+                'type'        => 'title',
+                'description' => sprintf(
+                    __(
+                        'Use these hooks in your <code>functions.php</code> to extend functionality:<br><br>
+                        
+                        <strong>1. Link Generated</strong><br>
+                        <code>add_action( "taramoney_payment_link_generated", "callback", 10, 2 );</code><br>
+                        <small><em>Args: <code>$order_id</code> (int), <code>$api_response</code> (array)</em></small><br>
+                        <small>Properties: <code>generalLink</code>, <code>orangeMoneyLink</code>, <code>mtnMoneyLink</code>, <code>waveLink</code></small><br><br>
+
+                        <strong>2. Payment Success</strong><br>
+                        <code>add_action( "taramoney_payment_success", "callback", 10, 2 );</code><br>
+                        <small><em>Args: <code>$order_id</code> (int), <code>$webhook_payload</code> (array)</em></small><br>
+                        <small>Properties: <code>paymentId</code>, <code>collectionId</code>, <code>phoneNumber</code>, <code>status</code> (SUCCESS)</small><br><br>
+
+                        <strong>3. Payment Failure</strong><br>
+                        <code>add_action( "taramoney_payment_failure", "callback", 10, 2 );</code><br>
+                        <small><em>Args: <code>$order_id</code> (int), <code>$webhook_payload</code> (array)</em></small><br>
+                        <small>Properties: <code>paymentId</code>, <code>status</code> (FAILURE), <code>message</code> (reason for failure)</small>',
+                        'taramoney-payment-gateway'
+                    )
+                ),
+            ),
         );
     }
 
@@ -342,6 +369,9 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
             );
         }
 
+        //fire up custom hook after successful API call
+        do_action('taramoney_payment_link_generated', $order->get_id(), $body);
+
         return $body;
     }
 
@@ -351,20 +381,18 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
 
     public function process_webhook()
     {
-
         $raw_body = file_get_contents('php://input');
-
         if (empty($raw_body)) {
             $this->webhook_respond('Empty body', 400);
         }
 
         $payload = json_decode($raw_body, true);
-
         if (json_last_error() !== JSON_ERROR_NONE || ! is_array($payload)) {
             $this->webhook_respond('Invalid JSON', 400);
         }
 
         $business_id   = sanitize_text_field(isset($payload['businessId'])   ? $payload['businessId']   : '');
+        $product_id    = sanitize_text_field(isset($payload['productId'])    ? $payload['productId']    : '');
         $payment_id    = sanitize_text_field(isset($payload['paymentId'])    ? $payload['paymentId']    : '');
         $collection_id = sanitize_text_field(isset($payload['collectionId']) ? $payload['collectionId'] : '');
         $phone_number  = sanitize_text_field(isset($payload['phoneNumber'])  ? $payload['phoneNumber']  : '');
@@ -376,19 +404,18 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
             $this->webhook_respond('Forbidden', 403);
         }
 
-        $order = $this->resolve_order($collection_id, $payment_id);
-
+        $order = $this->resolve_order($product_id, $collection_id, $payment_id);
         if (! $order) {
-            $this->log('Webhook: no matching order found. collectionId=' . $collection_id . ', paymentId=' . $payment_id);
+            $this->log('Webhook: no matching order found. productId=' . $product_id . ', collectionId=' . $collection_id . ', paymentId=' . $payment_id);
             // Return 200 so Taramoney does not retry indefinitely
             $this->webhook_respond('Order not found — acknowledged', 200);
         }
 
         if ($status === 'SUCCESS') {
-
             if ($order->needs_payment()) {
                 $order->payment_complete($payment_id);
-                $order->update_meta_data('_taramoney_payment_id', $payment_id);
+                $order->update_meta_data('_taramoney_payment_id',    $payment_id);
+                $order->update_meta_data('_taramoney_collection_id', $collection_id);
                 $order->add_order_note(sprintf(
                     /* translators: 1=payment ID 2=phone 3=collection ID */
                     __('✅ Payment confirmed by Taramoney. Payment ID: %1$s | Phone: %2$s | Collection: %3$s', 'taramoney-payment-gateway'),
@@ -397,10 +424,12 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
                     $collection_id
                 ));
                 $order->save();
-                $this->log('Order #' . $order->get_id() . ' marked complete via webhook. paymentId=' . $payment_id);
+                $this->log('Order #' . $order->get_id() . ' marked complete via webhook. paymentId=' . $payment_id . ', collectionId=' . $collection_id);
             }
-        } elseif ($status === 'FAILURE') {
 
+            //fire up custom hook after successful payment confirmation
+            do_action('taramoney_payment_success', $order->get_id(), $payload);
+        } elseif ($status === 'FAILURE') {
             if (! in_array($order->get_status(), array('failed', 'cancelled'), true)) {
                 $order->update_status(
                     'failed',
@@ -414,6 +443,8 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
                 $order->save();
                 $this->log('Order #' . $order->get_id() . ' marked failed via webhook. paymentId=' . $payment_id);
             }
+            //fire up custom hook after failed API call
+            do_action('taramoney_payment_failure', $order->get_id(), $payload);
         } else {
             $this->log('Webhook: unrecognised status "' . $status . '" for order #' . $order->get_id());
         }
@@ -425,12 +456,11 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
     // Order resolution strategies
     // -------------------------------------------------------------------------
 
-    private function resolve_order($collection_id, $payment_id)
+    private function resolve_order($product_id, $collection_id, $payment_id)
     {
-
         // 1 — productId was set to "wc-order-{id}" when calling the API
-        if (strpos($collection_id, 'wc-order-') === 0) {
-            $order = wc_get_order((int) str_replace('wc-order-', '', $collection_id));
+        if (strpos($product_id, 'wc-order-') === 0) {
+            $order = wc_get_order((int) str_replace('wc-order-', '', $product_id));
             if ($order instanceof WC_Order) return $order;
         }
 
@@ -444,7 +474,7 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
             if (! empty($orders)) return $orders[0];
         }
 
-        // 3 — numeric collection ID may equal the WC order ID
+        // 3 — numeric collection ID may equal the WC order ID (last resort)
         if (is_numeric($collection_id)) {
             $order = wc_get_order((int) $collection_id);
             if ($order instanceof WC_Order && $order->get_payment_method() === $this->id) {
