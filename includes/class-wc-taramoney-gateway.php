@@ -22,10 +22,11 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
     const API_ENDPOINT  = 'https://www.dklo.co/api/tara/paymentlinks';
     // Logo is bundled locally — no external request needed
 
-    protected $api_key      = '';
-    protected $business_id  = '';
-    protected $instructions = '';
-    protected $test_mode    = 'no';
+    protected $api_key        = '';
+    protected $business_id    = '';
+    protected $instructions   = '';
+    protected $test_mode      = 'no';
+    protected $webhook_secret = '';
 
     // -------------------------------------------------------------------------
     // Constructor
@@ -44,13 +45,14 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
         $this->init_form_fields();
         $this->init_settings();
 
-        $this->title        = $this->get_option('title');
-        $this->description  = $this->get_option('description');
-        $this->api_key      = $this->get_option('api_key');
-        $this->business_id  = $this->get_option('business_id');
-        $this->instructions = $this->get_option('instructions');
-        $this->test_mode    = $this->get_option('test_mode', 'no');
-        $this->enabled      = $this->get_option('enabled');
+        $this->title          = $this->get_option('title');
+        $this->description    = $this->get_option('description');
+        $this->api_key        = $this->get_option('api_key');
+        $this->business_id    = $this->get_option('business_id');
+        $this->instructions   = $this->get_option('instructions');
+        $this->test_mode      = $this->get_option('test_mode', 'no');
+        $this->enabled        = $this->get_option('enabled');
+        $this->webhook_secret = $this->get_option('webhook_secret');
 
         add_action(
             'woocommerce_update_options_payment_gateways_' . $this->id,
@@ -68,8 +70,6 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
 
     public function init_form_fields()
     {
-
-
         $webhook_url = add_query_arg('wc-api', 'taramoney_webhook', trailingslashit(home_url()));
 
         $this->form_fields = array(
@@ -155,6 +155,13 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
                     __('The plugin sends this URL automatically with every payment request — <strong>no manual configuration needed</strong>. For reference, your webhook URL is:<br><br><code>%s</code><br><br>Taramoney will POST payment results here to update your orders in real time.', 'taramoney-payment-gateway'),
                     esc_url($webhook_url)
                 ),
+            ),
+
+            'webhook_secret' => array(
+                'title'       => __('Webhook Secret', 'taramoney-payment-gateway'),
+                'type'        => 'password',
+                'description' => __('Copy this value from your Taramoney dashboard under Webhooks → Secret. When set, every incoming webhook is verified against this secret — requests with a missing or wrong secret are rejected. Leave blank to skip verification (not recommended for production).', 'taramoney-payment-gateway'),
+                'desc_tip'    => true,
             ),
 
             /* ── Events ─────────────────────────────────────────────────── */
@@ -290,7 +297,6 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
 
     private function call_payment_links_api(WC_Order $order)
     {
-
         $webhook_url = $this->force_https(
             add_query_arg('wc-api', 'taramoney_webhook', trailingslashit(home_url()))
         );
@@ -350,7 +356,7 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
 
         $status_code = wp_remote_retrieve_response_code($response);
         $body        = json_decode(wp_remote_retrieve_body($response), true);
-
+2212`````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````````                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           
         $this->log('API response for order #' . $order->get_id() . ' [HTTP ' . $status_code . ']: ' . wp_json_encode($body));
 
         if (! is_array($body)) {
@@ -369,7 +375,7 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
             );
         }
 
-        //fire up custom hook after successful API call
+        // Fire custom hook after successful API call
         do_action('taramoney_payment_link_generated', $order->get_id(), $body);
 
         return $body;
@@ -385,6 +391,29 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
         if (empty($raw_body)) {
             $this->webhook_respond('Empty body', 400);
         }
+
+        // ── Webhook secret verification ───────────────────────────────────────
+        // Taramoney sends the secret as the TARA_WEBHOOK_SECRET header.
+        // PHP exposes it as HTTP_TARA_WEBHOOK_SECRET in $_SERVER.
+        // Verification is only enforced when the merchant has saved a secret;
+        // leaving the field blank skips the check (backwards-compatible).
+        if (! empty($this->webhook_secret)) {
+
+            $provided_secret = isset($_SERVER['HTTP_TARA_WEBHOOK_SECRET'])
+                ? sanitize_text_field(wp_unslash($_SERVER['HTTP_TARA_WEBHOOK_SECRET']))
+                : '';
+
+            if (empty($provided_secret)) {
+                $this->log('Webhook rejected: TARA_WEBHOOK_SECRET header is missing.');
+                $this->webhook_respond('Unauthorized', 401);
+            }
+
+            if (! hash_equals($this->webhook_secret, $provided_secret)) {
+                $this->log('Webhook rejected: TARA_WEBHOOK_SECRET header does not match.');
+                $this->webhook_respond('Unauthorized', 401);
+            }
+        }
+        // ── End verification ──────────────────────────────────────────────────
 
         $payload = json_decode($raw_body, true);
         if (json_last_error() !== JSON_ERROR_NONE || ! is_array($payload)) {
@@ -427,7 +456,7 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
                 $this->log('Order #' . $order->get_id() . ' marked complete via webhook. paymentId=' . $payment_id . ', collectionId=' . $collection_id);
             }
 
-            //fire up custom hook after successful payment confirmation
+            // Fire custom hook after successful payment confirmation
             do_action('taramoney_payment_success', $order->get_id(), $payload);
         } elseif ($status === 'FAILURE') {
             if (! in_array($order->get_status(), array('failed', 'cancelled'), true)) {
@@ -443,7 +472,8 @@ class WC_Taramoney_Gateway extends WC_Payment_Gateway
                 $order->save();
                 $this->log('Order #' . $order->get_id() . ' marked failed via webhook. paymentId=' . $payment_id);
             }
-            //fire up custom hook after failed API call
+
+            // Fire custom hook after payment failure
             do_action('taramoney_payment_failure', $order->get_id(), $payload);
         } else {
             $this->log('Webhook: unrecognised status "' . $status . '" for order #' . $order->get_id());
